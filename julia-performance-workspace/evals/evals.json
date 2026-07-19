@@ -1,0 +1,45 @@
+{
+  "skill_name": "julia-performance",
+  "evals": [
+    {
+      "id": 0,
+      "eval_name": "fix-type-instability",
+      "prompt": "My julia simulation script is way slower than I expected — a friend said julia is supposed to be as fast as C but this crawls and @time shows a crazy number of allocations. Can you figure out why it's slow and fix it? The script is simulation.jl in this directory. It should print the same mean energy as before (same random seed behavior is fine to ignore, just the same computation).",
+      "expected_output": "A rewritten simulation.jl (or new file) that is type-stable: const or non-global parameters, concretely-typed/parametric Particle struct, concretely-typed accumulators and vectors, top-level loop moved into a function. Same computation, drastically fewer allocations, with some measurement demonstrating the improvement.",
+      "files": ["files/simulation.jl"],
+      "assertions": [
+        "Script runs cleanly: `julia simulation.jl` exits 0 and prints a finite, positive mean energy",
+        "No untyped globals remain: parameters like damping/num_steps are const, typed, or passed as function arguments; the main loop is inside a function",
+        "Particle struct fields are concrete or parametric — no bare `::Real`/abstract field types remain",
+        "No Vector{Any} accumulators: energies/output collections are concretely typed (no bare `[]` fed to push!)",
+        "Measured speedup: timed section allocates at least 10x fewer bytes (or runs at least 5x faster) than the original evals/files/simulation.jl on the same machine"
+      ]
+    },
+    {
+      "id": 1,
+      "eval_name": "optimize-allocations",
+      "prompt": "signal.jl has two hot functions we call constantly in production: moving_average and normalize_rows!. Profiling shows they spend most of their time in GC. Reduce the allocations as much as you can without changing the results (up to floating-point noise). Show before/after numbers.",
+      "expected_output": "Optimized functions using views for slices, fused/in-place broadcasts, and preallocated output (sized output or sizehint! instead of repeated push!), with benchmark evidence of reduced allocations and a check that results match the original.",
+      "files": ["files/signal.jl"],
+      "assertions": [
+        "Correctness preserved: on identical inputs, optimized moving_average and normalize_rows! match the original implementations within 1e-8 max abs difference",
+        "moving_average allocation is output-bound: @allocated (after warm-up) for n=100_000, w=50 is at most ~2x the bytes of the output vector (i.e., no per-window slice copies)",
+        "normalize_rows! allocates O(rows) or less, not O(rows*cols): @allocated (after warm-up) on a 500x500 matrix is under ~100KB (original allocates ~several MB in row-slice copies)",
+        "Optimized functions are measurably faster than the originals on the benchmark inputs (wall time strictly lower, same machine, warmed up)"
+      ]
+    },
+    {
+      "id": 2,
+      "eval_name": "write-fast-from-scratch",
+      "prompt": "Write me a Julia function rollstd(x::Vector{Float64}, w::Int) that returns the sample standard deviation of each length-w sliding window (so the result has length(x)-w+1 elements). This will run on ~10 million element vectors inside a latency-sensitive service, so it needs to be genuinely fast — please include a correctness check against a naive implementation and a quick benchmark showing the timing and allocations.",
+      "expected_output": "An O(n) rolling implementation (running sums or Welford-style, not recomputing each window), type-stable, allocating only the output vector, with a correctness comparison against a naive per-window std and benchmark output.",
+      "files": [],
+      "assertions": [
+        "Script runs standalone: `julia rollstd.jl` exits 0 and prints both a correctness result and benchmark numbers",
+        "Correct: rollstd matches a naive per-window Statistics.std within 1e-6 relative tolerance on randn input (n=10_000, several window sizes)",
+        "O(n), not O(n*w): for n=1_000_000, w=1_000, rollstd is at least 20x faster than the naive per-window version (warmed up)",
+        "Allocation is output-bound: @allocated (after warm-up) is at most ~3x the bytes of the output vector for n=1_000_000, w=100"
+      ]
+    }
+  ]
+}

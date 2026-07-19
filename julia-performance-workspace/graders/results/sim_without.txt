@@ -1,0 +1,8 @@
+EXIT|0
+MEAN|634.9646528793371
+TIMED|0.031597|38720.0
+OUTPUT_BEGIN
+mean energy: 634.9646528793371
+  0.031597 seconds (38.72 k allocations: 1.888 MiB, 85.77% compilation time)
+
+OUTPUT_END

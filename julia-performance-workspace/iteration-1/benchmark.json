@@ -1,0 +1,310 @@
+{
+  "metadata": {
+    "skill_name": "julia-performance",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-07-19T23:38:00Z",
+    "evals_run": [
+      0,
+      1,
+      2
+    ],
+    "runs_per_configuration": 3
+  },
+  "runs": [
+    {
+      "eval_id": 0,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 135.5,
+        "tokens": 31952,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Script runs cleanly: `julia simulation.jl` exits 0 and prints a finite, positive mean energy",
+          "passed": true,
+          "evidence": "Exit 0; printed 'mean energy: 634.2997' (finite, positive, in the plausible range of the unseeded original, which printed 650.87)."
+        },
+        {
+          "text": "No untyped globals remain: parameters like damping/num_steps are const, typed, or passed as function arguments; the main loop is inside a function",
+          "passed": true,
+          "evidence": "simulation.jl lines 2-3: `const num_steps = 2000`, `const damping = 0.99`; the step loop lives in `simulate!` (lines 26-33), no `global` keyword remains."
+        },
+        {
+          "text": "Particle struct fields are concrete or parametric \u2014 no bare `::Real`/abstract field types remain",
+          "passed": true,
+          "evidence": "Lines 5-8: `struct Particle{T<:Real}; pos::T; vel::T; end` \u2014 parametric, concrete once constructed."
+        },
+        {
+          "text": "No Vector{Any} accumulators: energies/output collections are concretely typed (no bare `[]` fed to push!)",
+          "passed": true,
+          "evidence": "Energies preallocated as `Vector{typeof(total_energy(particles))}(undef, nsteps)`; `step_all!` mutates in place, no `[]` literals anywhere."
+        },
+        {
+          "text": "Measured speedup: timed section allocates at least 10x fewer bytes (or runs at least 5x faster) than the original evals/files/simulation.jl on the same machine",
+          "passed": true,
+          "evidence": "Original @time block: 0.928s, 22.06M allocations, 400.6 MiB. Fixed: 0.0299s, 38.7k allocations \u2014 ~570x fewer allocations and ~31x faster wall time."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 157.1,
+        "tokens": 32189,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Correctness preserved: on identical inputs, optimized moving_average and normalize_rows! match the original implementations within 1e-8 max abs difference",
+          "passed": true,
+          "evidence": "Independent grader run vs the original implementations: max abs diff 6.2e-16 (moving_average), 3.6e-15 (normalize_rows!) \u2014 pure summation-order noise."
+        },
+        {
+          "text": "moving_average allocation is output-bound: @allocated (after warm-up) for n=100_000, w=50 is at most ~2x the bytes of the output vector (i.e., no per-window slice copies)",
+          "passed": true,
+          "evidence": "@allocated = 802,808 bytes vs 799,608 output bytes (1.004x)."
+        },
+        {
+          "text": "normalize_rows! allocates O(rows) or less, not O(rows*cols): @allocated (after warm-up) on a 500x500 matrix is under ~100KB (original allocates ~several MB in row-slice copies)",
+          "passed": true,
+          "evidence": "@allocated = 8,144 bytes (two 500-element Float64 accumulator vectors), far under 100KB."
+        },
+        {
+          "text": "Optimized functions are measurably faster than the originals on the benchmark inputs (wall time strictly lower, same machine, warmed up)",
+          "passed": true,
+          "evidence": "moving_average (n=1e6, w=50): 0.171s -> 0.0044s (38x). normalize_rows! (1000x1000): 0.0157s -> 0.0017s (9.4x)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 125.7,
+        "tokens": 31723,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Script runs standalone: `julia rollstd.jl` exits 0 and prints both a correctness result and benchmark numbers",
+          "passed": true,
+          "evidence": "Exit 0; prints 6 PASS correctness lines then benchmark timings at n=10^7 for w=20/100/5000 plus a naive-vs-fast comparison."
+        },
+        {
+          "text": "Correct: rollstd matches a naive per-window Statistics.std within 1e-6 relative tolerance on randn input (n=10_000, several window sizes)",
+          "passed": true,
+          "evidence": "Independent grader (own naive impl, w in {2,5,50,500}): worst relative error 3.5e-8, well within 1e-6."
+        },
+        {
+          "text": "O(n), not O(n*w): for n=1_000_000, w=1_000, rollstd is at least 20x faster than the naive per-window version (warmed up)",
+          "passed": true,
+          "evidence": "Grader head-to-head: naive 0.194s vs rollstd 0.0058s \u2014 33.5x. Script's own benchmark shows flat ~75-118ms at n=10^7 across w=20..5000, confirming O(n)."
+        },
+        {
+          "text": "Allocation is output-bound: @allocated (after warm-up) is at most ~3x the bytes of the output vector for n=1_000_000, w=100",
+          "passed": true,
+          "evidence": "@allocated = 7,999,480 bytes vs 7,999,208 output bytes (1.00003x) \u2014 only the output vector."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 0,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 5,
+        "failed": 0,
+        "total": 5,
+        "time_seconds": 247.0,
+        "tokens": 37026,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Script runs cleanly: `julia simulation.jl` exits 0 and prints a finite, positive mean energy",
+          "passed": true,
+          "evidence": "Exit 0; printed 'mean energy: 634.9646' (finite, positive, in the plausible range of the unseeded original)."
+        },
+        {
+          "text": "No untyped globals remain: parameters like damping/num_steps are const, typed, or passed as function arguments; the main loop is inside a function",
+          "passed": true,
+          "evidence": "Lines 2-3: `const num_steps`, `const damping`; `damping` additionally passed as an argument to `step_all!`/`simulate!`; step loop inside `simulate!`."
+        },
+        {
+          "text": "Particle struct fields are concrete or parametric \u2014 no bare `::Real`/abstract field types remain",
+          "passed": true,
+          "evidence": "Lines 5-8: `struct Particle{T<:Real}; pos::T; vel::T; end`."
+        },
+        {
+          "text": "No Vector{Any} accumulators: energies/output collections are concretely typed (no bare `[]` fed to push!)",
+          "passed": true,
+          "evidence": "Energies preallocated as `Vector{Float64}(undef, num_steps)`; in-place `step_all!`; no `[]` literals."
+        },
+        {
+          "text": "Measured speedup: timed section allocates at least 10x fewer bytes (or runs at least 5x faster) than the original evals/files/simulation.jl on the same machine",
+          "passed": true,
+          "evidence": "Original @time block: 0.928s, 22.06M allocations. Fixed: 0.0316s, 38.7k allocations \u2014 ~570x fewer allocations, ~29x faster."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 1,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 98.7,
+        "tokens": 28034,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Correctness preserved: on identical inputs, optimized moving_average and normalize_rows! match the original implementations within 1e-8 max abs difference",
+          "passed": true,
+          "evidence": "Independent grader run: max abs diff 0.0 for both functions (bitwise identical \u2014 same summation via mean/std over views)."
+        },
+        {
+          "text": "moving_average allocation is output-bound: @allocated (after warm-up) for n=100_000, w=50 is at most ~2x the bytes of the output vector (i.e., no per-window slice copies)",
+          "passed": true,
+          "evidence": "@allocated = 802,808 bytes vs 799,608 output bytes (1.004x)."
+        },
+        {
+          "text": "normalize_rows! allocates O(rows) or less, not O(rows*cols): @allocated (after warm-up) on a 500x500 matrix is under ~100KB (original allocates ~several MB in row-slice copies)",
+          "passed": true,
+          "evidence": "@allocated = 0 bytes \u2014 fully in-place via views."
+        },
+        {
+          "text": "Optimized functions are measurably faster than the originals on the benchmark inputs (wall time strictly lower, same machine, warmed up)",
+          "passed": true,
+          "evidence": "moving_average (n=1e6, w=50): 0.170s -> 0.0182s (9.4x). normalize_rows! (1000x1000): 0.0184s -> 0.0096s (1.9x)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": 2,
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 4,
+        "failed": 0,
+        "total": 4,
+        "time_seconds": 129.1,
+        "tokens": 27480,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "Script runs standalone: `julia rollstd.jl` exits 0 and prints both a correctness result and benchmark numbers",
+          "passed": true,
+          "evidence": "Exit 0; prints 9 PASS correctness lines (incl. 1e9-offset and n==w edge cases) then benchmarks at n=10^7 for w=5..100000."
+        },
+        {
+          "text": "Correct: rollstd matches a naive per-window Statistics.std within 1e-6 relative tolerance on randn input (n=10_000, several window sizes)",
+          "passed": true,
+          "evidence": "Independent grader (own naive impl, w in {2,5,50,500}): worst relative error 8.5e-8, within 1e-6."
+        },
+        {
+          "text": "O(n), not O(n*w): for n=1_000_000, w=1_000, rollstd is at least 20x faster than the naive per-window version (warmed up)",
+          "passed": true,
+          "evidence": "Grader head-to-head: naive 0.212s vs rollstd 0.0105s \u2014 20.08x (just over threshold; the periodic O(w) re-anchoring rebuild roughly doubles per-element work vs a pure O(1) slide)."
+        },
+        {
+          "text": "Allocation is output-bound: @allocated (after warm-up) is at most ~3x the bytes of the output vector for n=1_000_000, w=100",
+          "passed": true,
+          "evidence": "@allocated = 7,999,480 bytes vs 7,999,208 output bytes (1.00003x)."
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 139.4333,
+        "stddev": 16.0653,
+        "min": 125.7,
+        "max": 157.1
+      },
+      "tokens": {
+        "mean": 31954.6667,
+        "stddev": 233.0114,
+        "min": 31723,
+        "max": 32189
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 158.2667,
+        "stddev": 78.3342,
+        "min": 98.7,
+        "max": 247.0
+      },
+      "tokens": {
+        "mean": 30846.6667,
+        "stddev": 5358.6238,
+        "min": 27480,
+        "max": 37026
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.00",
+      "time_seconds": "-18.8",
+      "tokens": "+1108"
+    }
+  },
+  "notes": [
+    "Pass rate is 100% in both configurations on all 3 evals \u2014 the assertions do not discriminate skill value at this difficulty; the baseline model already writes solid performance-oriented Julia.",
+    "Qualitative gap hidden by the pass rates: on optimize-allocations the with-skill run also changed algorithmic complexity (O(n) sliding sum for moving_average, column-major passes for normalize_rows!) and measured 38x/9.4x faster vs the baseline's 9.4x/1.9x, which kept O(n*w) mean-over-views.",
+    "write-fast-from-scratch: both runs produced correct O(n) algorithms, but with-skill (pure O(1) Welford slide) is ~1.8x faster per element than the baseline's amortized-rebuild scheme; the baseline passed the 20x-vs-naive assertion at exactly 20.08x \u2014 right at the threshold.",
+    "Time: with-skill was faster overall (139s +/- 16 vs 158s +/- 78); the baseline fix-type-instability run took 247s (vs 135s with skill) \u2014 extra exploration to reach the same diagnosis the skill states up front. Token usage is essentially equal (~32k vs ~31k mean).",
+    "Eval design: fix-type-instability's input is unseeded, so correctness can only be range-checked; consider seeding it. Speed-ratio assertions could be tightened (e.g. moving_average >=20x) to make assertions discriminate the observed algorithmic differences.",
+    "Single run per configuration per eval \u2014 no variance data; the stddev columns reflect across-eval spread, not run-to-run flakiness."
+  ]
+}

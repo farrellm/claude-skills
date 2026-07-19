@@ -1,0 +1,11 @@
+{
+  "eval_id": 1,
+  "eval_name": "optimize-allocations",
+  "prompt": "signal.jl has two hot functions we call constantly in production: moving_average and normalize_rows!. Profiling shows they spend most of their time in GC. Reduce the allocations as much as you can without changing the results (up to floating-point noise). Show before/after numbers.",
+  "assertions": [
+    "Correctness preserved: on identical inputs, optimized moving_average and normalize_rows! match the original implementations within 1e-8 max abs difference",
+    "moving_average allocation is output-bound: @allocated (after warm-up) for n=100_000, w=50 is at most ~2x the bytes of the output vector (i.e., no per-window slice copies)",
+    "normalize_rows! allocates O(rows) or less, not O(rows*cols): @allocated (after warm-up) on a 500x500 matrix is under ~100KB (original allocates ~several MB in row-slice copies)",
+    "Optimized functions are measurably faster than the originals on the benchmark inputs (wall time strictly lower, same machine, warmed up)"
+  ]
+}

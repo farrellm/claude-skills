@@ -1,0 +1,43 @@
+{
+  "expectations": [
+    {
+      "text": "Script runs standalone: `julia rollstd.jl` exits 0 and prints both a correctness result and benchmark numbers",
+      "passed": true,
+      "evidence": "Exit 0; prints 9 PASS correctness lines (incl. 1e9-offset and n==w edge cases) then benchmarks at n=10^7 for w=5..100000."
+    },
+    {
+      "text": "Correct: rollstd matches a naive per-window Statistics.std within 1e-6 relative tolerance on randn input (n=10_000, several window sizes)",
+      "passed": true,
+      "evidence": "Independent grader (own naive impl, w in {2,5,50,500}): worst relative error 8.5e-8, within 1e-6."
+    },
+    {
+      "text": "O(n), not O(n*w): for n=1_000_000, w=1_000, rollstd is at least 20x faster than the naive per-window version (warmed up)",
+      "passed": true,
+      "evidence": "Grader head-to-head: naive 0.212s vs rollstd 0.0105s — 20.08x (just over threshold; the periodic O(w) re-anchoring rebuild roughly doubles per-element work vs a pure O(1) slide)."
+    },
+    {
+      "text": "Allocation is output-bound: @allocated (after warm-up) is at most ~3x the bytes of the output vector for n=1_000_000, w=100",
+      "passed": true,
+      "evidence": "@allocated = 7,999,480 bytes vs 7,999,208 output bytes (1.00003x)."
+    }
+  ],
+  "summary": { "passed": 4, "failed": 0, "total": 4, "pass_rate": 1.0 },
+  "timing": { "executor_duration_seconds": 129.1, "total_duration_seconds": 129.1 },
+  "claims": [
+    {
+      "claim": "Anchored sums with periodic exact rebuilds bound round-off drift; amortized O(1) per output",
+      "type": "quality",
+      "verified": true,
+      "evidence": "blocklen = max(w, 128) makes the O(w) rebuild amortized O(1); measured flat ~75-90ms across w=5..100000 at n=10^7 and 6e-14 max rel err on the 1e9-offset case."
+    }
+  ],
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "assertion": "O(n), not O(n*w): at least 20x faster than naive",
+        "reason": "This run passed at exactly 20.08x — the threshold sits right at the boundary between a pure-O(1)-slide implementation (~33x) and an amortized one (~20x); consider whether the eval intends to accept both."
+      }
+    ],
+    "overall": "Baseline produced a correct, well-engineered O(n) solution; assertions did not discriminate the with-skill run's ~1.8x-lower per-element cost."
+  }
+}

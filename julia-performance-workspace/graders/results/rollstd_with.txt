@@ -1,0 +1,23 @@
+Correctness check (fast vs naive Statistics.std):
+  PASS  max abs err = 4.95e-11  [random N(0,1), n=10_000, w=2]
+  PASS  max abs err = 2.44e-15  [random N(0,1), n=10_000, w=97]
+  PASS  max abs err = 0.0  [random N(0,1), n=10_000, w=10_000]
+  PASS  max abs err = 1.23e-9  [large mean 1e6, n=10_000, w=250]
+  PASS  max abs err = 0.0  [constant vector, n=1_000, w=50]
+  PASS  max abs err = 2.15e-12  [trend + noise, n=20_000, w=500]
+All correctness checks passed.
+
+Benchmark: n = 10000000
+  rollstd(x,    20):    0.104518 seconds (3 allocations: 76.297 MiB, 27.10% gc time)
+      @allocated: 80003064 bytes (output vector alone = 79999848 bytes)
+  rollstd(x,   100):    0.096419 seconds (3 allocations: 76.297 MiB, 4.88% gc time)
+      @allocated: 80003064 bytes (output vector alone = 79999208 bytes)
+  rollstd(x,  5000):    0.069080 seconds (3 allocations: 76.258 MiB, 5.54% gc time)
+      @allocated: 79962104 bytes (output vector alone = 79960008 bytes)
+
+  Naive vs fast on n = 200000, w = 100:
+    naive:   0.009469 seconds (3 allocations: 1.527 MiB)
+    fast:    0.001260 seconds (3 allocations: 1.527 MiB)
+RELERR|3.498063915032078e-8
+SPEED|naive|0.194102864|fast|0.005802638|ratio|33.45079668936784
+ALLOC|7999480|outbytes|7999208

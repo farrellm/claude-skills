@@ -1,0 +1,54 @@
+{
+  "expectations": [
+    {
+      "text": "Script runs cleanly: `julia simulation.jl` exits 0 and prints a finite, positive mean energy",
+      "passed": true,
+      "evidence": "Exit 0; printed 'mean energy: 634.2997' (finite, positive, in the plausible range of the unseeded original, which printed 650.87)."
+    },
+    {
+      "text": "No untyped globals remain: parameters like damping/num_steps are const, typed, or passed as function arguments; the main loop is inside a function",
+      "passed": true,
+      "evidence": "simulation.jl lines 2-3: `const num_steps = 2000`, `const damping = 0.99`; the step loop lives in `simulate!` (lines 26-33), no `global` keyword remains."
+    },
+    {
+      "text": "Particle struct fields are concrete or parametric — no bare `::Real`/abstract field types remain",
+      "passed": true,
+      "evidence": "Lines 5-8: `struct Particle{T<:Real}; pos::T; vel::T; end` — parametric, concrete once constructed."
+    },
+    {
+      "text": "No Vector{Any} accumulators: energies/output collections are concretely typed (no bare `[]` fed to push!)",
+      "passed": true,
+      "evidence": "Energies preallocated as `Vector{typeof(total_energy(particles))}(undef, nsteps)`; `step_all!` mutates in place, no `[]` literals anywhere."
+    },
+    {
+      "text": "Measured speedup: timed section allocates at least 10x fewer bytes (or runs at least 5x faster) than the original evals/files/simulation.jl on the same machine",
+      "passed": true,
+      "evidence": "Original @time block: 0.928s, 22.06M allocations, 400.6 MiB. Fixed: 0.0299s, 38.7k allocations — ~570x fewer allocations and ~31x faster wall time."
+    }
+  ],
+  "summary": { "passed": 5, "failed": 0, "total": 5, "pass_rate": 1.0 },
+  "timing": { "executor_duration_seconds": 135.5, "total_duration_seconds": 135.5 },
+  "claims": [
+    {
+      "claim": "Energy series is bit-for-bit identical to the original algorithm from identical seeded initial data",
+      "type": "quality",
+      "verified": true,
+      "evidence": "Agent's benchmark.jl runs both implementations from seeded identical particles and asserts equality; independent run of the fixed script produces means in the original's distribution."
+    },
+    {
+      "claim": "About 270x faster than the original",
+      "type": "factual",
+      "verified": true,
+      "evidence": "Agent measured warm hot-loop at 0.0036s vs 0.959s original (267x); my independent full-script @time comparison shows 31x including one-time top-level compilation, consistent with the warm-loop claim."
+    }
+  ],
+  "eval_feedback": {
+    "suggestions": [
+      {
+        "assertion": "Script runs cleanly and prints a finite, positive mean energy",
+        "reason": "The script is unseeded, so the printed mean can only be range-checked, not value-checked; seeding the eval input would allow exact correctness verification."
+      }
+    ],
+    "overall": "Assertions discriminated well on structure and measured performance; correctness check is necessarily loose due to unseeded randomness."
+  }
+}

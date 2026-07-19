@@ -1,0 +1,11 @@
+{
+  "eval_id": 2,
+  "eval_name": "write-fast-from-scratch",
+  "prompt": "Write me a Julia function rollstd(x::Vector{Float64}, w::Int) that returns the sample standard deviation of each length-w sliding window (so the result has length(x)-w+1 elements). This will run on ~10 million element vectors inside a latency-sensitive service, so it needs to be genuinely fast — please include a correctness check against a naive implementation and a quick benchmark showing the timing and allocations.",
+  "assertions": [
+    "Script runs standalone: `julia rollstd.jl` exits 0 and prints both a correctness result and benchmark numbers",
+    "Correct: rollstd matches a naive per-window Statistics.std within 1e-6 relative tolerance on randn input (n=10_000, several window sizes incl. w=1 edge handling or documented domain)",
+    "O(n), not O(n*w): for n=1_000_000, w=1_000, rollstd is at least 20x faster than the naive per-window version (warmed up)",
+    "Allocation is output-bound: @allocated (after warm-up) is at most ~3x the bytes of the output vector for n=1_000_000, w=100"
+  ]
+}

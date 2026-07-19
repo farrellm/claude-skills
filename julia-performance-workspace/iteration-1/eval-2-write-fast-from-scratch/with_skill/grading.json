@@ -1,0 +1,44 @@
+{
+  "expectations": [
+    {
+      "text": "Script runs standalone: `julia rollstd.jl` exits 0 and prints both a correctness result and benchmark numbers",
+      "passed": true,
+      "evidence": "Exit 0; prints 6 PASS correctness lines then benchmark timings at n=10^7 for w=20/100/5000 plus a naive-vs-fast comparison."
+    },
+    {
+      "text": "Correct: rollstd matches a naive per-window Statistics.std within 1e-6 relative tolerance on randn input (n=10_000, several window sizes)",
+      "passed": true,
+      "evidence": "Independent grader (own naive impl, w in {2,5,50,500}): worst relative error 3.5e-8, well within 1e-6."
+    },
+    {
+      "text": "O(n), not O(n*w): for n=1_000_000, w=1_000, rollstd is at least 20x faster than the naive per-window version (warmed up)",
+      "passed": true,
+      "evidence": "Grader head-to-head: naive 0.194s vs rollstd 0.0058s — 33.5x. Script's own benchmark shows flat ~75-118ms at n=10^7 across w=20..5000, confirming O(n)."
+    },
+    {
+      "text": "Allocation is output-bound: @allocated (after warm-up) is at most ~3x the bytes of the output vector for n=1_000_000, w=100",
+      "passed": true,
+      "evidence": "@allocated = 7,999,480 bytes vs 7,999,208 output bytes (1.00003x) — only the output vector."
+    }
+  ],
+  "summary": { "passed": 4, "failed": 0, "total": 4, "pass_rate": 1.0 },
+  "timing": { "executor_duration_seconds": 125.7, "total_duration_seconds": 125.7 },
+  "claims": [
+    {
+      "claim": "Sliding-window Welford update avoids the catastrophic cancellation of the rolling sum-of-squares trick",
+      "type": "quality",
+      "verified": true,
+      "evidence": "Script's own 1e6-offset stress case passes with max abs err 1.23e-9; algorithm maintains centered M2, never forms E[x^2]-E[x]^2."
+    },
+    {
+      "claim": "SIMD does not apply because the window state chains serially",
+      "type": "factual",
+      "verified": true,
+      "evidence": "The update of (m, M2) at step i depends on step i-1 — a genuine loop-carried dependence."
+    }
+  ],
+  "eval_feedback": {
+    "suggestions": [],
+    "overall": "Assertions were all satisfiable and verified; both configurations produced O(n) algorithms, so the speed-ratio assertion did not discriminate (though the with-skill version is ~1.8x faster per element)."
+  }
+}

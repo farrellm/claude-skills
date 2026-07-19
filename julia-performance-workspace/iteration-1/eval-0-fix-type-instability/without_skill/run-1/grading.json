@@ -1,0 +1,47 @@
+{
+  "expectations": [
+    {
+      "text": "Script runs cleanly: `julia simulation.jl` exits 0 and prints a finite, positive mean energy",
+      "passed": true,
+      "evidence": "Exit 0; printed 'mean energy: 634.9646' (finite, positive, in the plausible range of the unseeded original)."
+    },
+    {
+      "text": "No untyped globals remain: parameters like damping/num_steps are const, typed, or passed as function arguments; the main loop is inside a function",
+      "passed": true,
+      "evidence": "Lines 2-3: `const num_steps`, `const damping`; `damping` additionally passed as an argument to `step_all!`/`simulate!`; step loop inside `simulate!`."
+    },
+    {
+      "text": "Particle struct fields are concrete or parametric \u2014 no bare `::Real`/abstract field types remain",
+      "passed": true,
+      "evidence": "Lines 5-8: `struct Particle{T<:Real}; pos::T; vel::T; end`."
+    },
+    {
+      "text": "No Vector{Any} accumulators: energies/output collections are concretely typed (no bare `[]` fed to push!)",
+      "passed": true,
+      "evidence": "Energies preallocated as `Vector{Float64}(undef, num_steps)`; in-place `step_all!`; no `[]` literals."
+    },
+    {
+      "text": "Measured speedup: timed section allocates at least 10x fewer bytes (or runs at least 5x faster) than the original evals/files/simulation.jl on the same machine",
+      "passed": true,
+      "evidence": "Original @time block: 0.928s, 22.06M allocations. Fixed: 0.0316s, 38.7k allocations \u2014 ~570x fewer allocations, ~29x faster."
+    }
+  ],
+  "summary": {
+    "passed": 5,
+    "failed": 0,
+    "total": 5,
+    "pass_rate": 1.0
+  },
+  "claims": [
+    {
+      "claim": "All three functions show no Any/Union in @code_warntype and warmed kernels allocate 0",
+      "type": "factual",
+      "verified": true,
+      "evidence": "Agent's diagnose.jl/benchmark.jl document this; the measured 38.7k-allocation @time block (init + compile overhead only) is consistent with allocation-free warm kernels."
+    }
+  ],
+  "eval_feedback": {
+    "suggestions": [],
+    "overall": "Baseline reached the same quality as the with-skill run on this eval; the eval does not discriminate at this difficulty for structural assertions."
+  }
+}

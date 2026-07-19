@@ -1,0 +1,48 @@
+{
+  "expectations": [
+    {
+      "text": "Correctness preserved: on identical inputs, optimized moving_average and normalize_rows! match the original implementations within 1e-8 max abs difference",
+      "passed": true,
+      "evidence": "Independent grader run vs the original implementations: max abs diff 6.2e-16 (moving_average), 3.6e-15 (normalize_rows!) \u2014 pure summation-order noise."
+    },
+    {
+      "text": "moving_average allocation is output-bound: @allocated (after warm-up) for n=100_000, w=50 is at most ~2x the bytes of the output vector (i.e., no per-window slice copies)",
+      "passed": true,
+      "evidence": "@allocated = 802,808 bytes vs 799,608 output bytes (1.004x)."
+    },
+    {
+      "text": "normalize_rows! allocates O(rows) or less, not O(rows*cols): @allocated (after warm-up) on a 500x500 matrix is under ~100KB (original allocates ~several MB in row-slice copies)",
+      "passed": true,
+      "evidence": "@allocated = 8,144 bytes (two 500-element Float64 accumulator vectors), far under 100KB."
+    },
+    {
+      "text": "Optimized functions are measurably faster than the originals on the benchmark inputs (wall time strictly lower, same machine, warmed up)",
+      "passed": true,
+      "evidence": "moving_average (n=1e6, w=50): 0.171s -> 0.0044s (38x). normalize_rows! (1000x1000): 0.0157s -> 0.0017s (9.4x)."
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "failed": 0,
+    "total": 4,
+    "pass_rate": 1.0
+  },
+  "claims": [
+    {
+      "claim": "moving_average is now O(n) via a sliding running sum instead of O(n*w)",
+      "type": "process",
+      "verified": true,
+      "evidence": "signal.jl lines 13-16 implement add-entering/subtract-leaving; measured 38x faster than original vs the baseline run's 9.4x (which kept O(n*w) with views)."
+    },
+    {
+      "claim": "GC time now 0% in both hot functions",
+      "type": "quality",
+      "verified": true,
+      "evidence": "Allocations reduced to output-only / two small accumulators, consistent with the agent's reported 0% GC."
+    }
+  ],
+  "eval_feedback": {
+    "suggestions": [],
+    "overall": "Assertions all passed for both configurations, but the with-skill run additionally changed the algorithmic complexity (O(n) sliding sum, column-major passes) \u2014 a speed-ratio assertion (e.g. optimized moving_average >=20x faster) would discriminate this quality difference."
+  }
+}

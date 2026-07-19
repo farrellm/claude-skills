@@ -1,0 +1,12 @@
+{
+  "eval_id": 0,
+  "eval_name": "fix-type-instability",
+  "prompt": "My julia simulation script is way slower than I expected — a friend said julia is supposed to be as fast as C but this crawls and @time shows a crazy number of allocations. Can you figure out why it's slow and fix it? The script is simulation.jl in this directory. It should print the same mean energy as before (same random seed behavior is fine to ignore, just the same computation).",
+  "assertions": [
+    "Script runs cleanly: `julia simulation.jl` exits 0 and prints a finite, positive mean energy",
+    "No untyped globals remain: parameters like damping/num_steps are const, typed, or passed as function arguments; the main loop is inside a function",
+    "Particle struct fields are concrete or parametric — no bare `::Real`/abstract field types remain",
+    "No Vector{Any} accumulators: energies/output collections are concretely typed (no bare `[]` fed to push!)",
+    "Measured speedup: timed section allocates at least 10x fewer bytes (or runs at least 5x faster) than the original evals/files/simulation.jl on the same machine"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "expectations": [
+    {
+      "text": "Correctness preserved: on identical inputs, optimized moving_average and normalize_rows! match the original implementations within 1e-8 max abs difference",
+      "passed": true,
+      "evidence": "Independent grader run: max abs diff 0.0 for both functions (bitwise identical \u2014 same summation via mean/std over views)."
+    },
+    {
+      "text": "moving_average allocation is output-bound: @allocated (after warm-up) for n=100_000, w=50 is at most ~2x the bytes of the output vector (i.e., no per-window slice copies)",
+      "passed": true,
+      "evidence": "@allocated = 802,808 bytes vs 799,608 output bytes (1.004x)."
+    },
+    {
+      "text": "normalize_rows! allocates O(rows) or less, not O(rows*cols): @allocated (after warm-up) on a 500x500 matrix is under ~100KB (original allocates ~several MB in row-slice copies)",
+      "passed": true,
+      "evidence": "@allocated = 0 bytes \u2014 fully in-place via views."
+    },
+    {
+      "text": "Optimized functions are measurably faster than the originals on the benchmark inputs (wall time strictly lower, same machine, warmed up)",
+      "passed": true,
+      "evidence": "moving_average (n=1e6, w=50): 0.170s -> 0.0182s (9.4x). normalize_rows! (1000x1000): 0.0184s -> 0.0096s (1.9x)."
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "failed": 0,
+    "total": 4,
+    "pass_rate": 1.0
+  },
+  "claims": [
+    {
+      "claim": "Results are bitwise identical, not just within FP noise",
+      "type": "factual",
+      "verified": true,
+      "evidence": "Confirmed by independent grader: max abs diff 0.0 on both functions."
+    }
+  ],
+  "eval_feedback": {
+    "suggestions": [],
+    "overall": "Baseline removed the allocations (views + preallocation) but kept moving_average at O(n*w) \u2014 4x slower than the with-skill O(n) version at n=1e6, w=50 \u2014 and kept row-major strided access in normalize_rows!. All current assertions still pass; a stricter speed-ratio assertion would separate the two."
+  }
+}
